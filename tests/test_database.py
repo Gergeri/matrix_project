@@ -130,3 +130,83 @@ def test_web_interface(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "Перестановка строк матрицы" in response.text
+
+
+def test_statistics_empty(client):
+    response = client.get("/statistics")
+    assert response.status_code == 200
+    assert response.json()["operations"] == 0
+    assert response.json()["mean"] is None
+
+
+def test_statistics_data(client):
+    client.post("/operations", json=DATA)
+    response = client.get("/statistics")
+    assert response.status_code == 200
+
+    result = response.json()
+    assert result["operations"] == 1
+    assert result["elements"] == 9
+    assert result["minimum"] == 1
+    assert result["maximum"] == 9
+    assert result["mean"] == 5
+    assert result["median"] == 5
+
+
+def test_update_missing(client):
+    response = client.put("/operations/999", json=DATA)
+    assert response.status_code == 404
+
+
+def test_delete_missing(client):
+    response = client.delete("/operations/999")
+    assert response.status_code == 404
+
+
+def test_seed_data(tmp_path, monkeypatch):
+    from src import seed
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'seed.db'}"
+    )
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine)
+
+    monkeypatch.setattr(seed, "SessionLocal", session)
+
+    seed.seed()
+
+    with session() as db:
+        assert db.query(Matrix).count() == 2
+        assert db.query(MatrixElement).count() == 18
+        assert db.query(Operation).count() == 1
+
+    engine.dispose()
+
+
+def test_database_connection(tmp_path, monkeypatch):
+    from sqlalchemy import event, text
+    from src import database
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'connection.db'}"
+    )
+
+    event.listen(
+        engine, "connect", database.enable_foreign_keys
+    )
+
+    monkeypatch.setattr(
+        database, "SessionLocal", sessionmaker(bind=engine)
+    )
+
+    generator = database.get_db()
+
+    try:
+        db = next(generator)
+        assert db.execute(
+            text("PRAGMA foreign_keys")
+        ).scalar() == 1
+    finally:
+        generator.close()
+        engine.dispose()
