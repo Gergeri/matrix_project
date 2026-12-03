@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Перестановка строк матрицы</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f0f2f5;
+            margin: 30px;
+            color: #222;
+        }
+        section {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+        }
+        textarea, input, select, button {
+            padding: 9px;
+            margin: 5px;
+        }
+        textarea {
+            width: 300px;
+            height: 100px;
+        }
+        button {
+            background: #315b91;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: center;
+        }
+        th {
+            background: #e4e9f0;
+        }
+        pre {
+            margin: 0;
+            font-size: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Перестановка строк матрицы</h1>
+<p>Система обработки и хранения матриц</p>
+
+<section>
+    <h2>Ввод матрицы</h2>
+    <p>Введите числа через пробел, каждую строку отдельно.</p>
+
+    <textarea id="matrix">5 2 8
+1 4 6
+9 3 7</textarea>
+
+    <div>
+        <button onclick="save()">Выполнить операцию</button>
+        <button onclick="cancelEdit()">Отмена</button>
+    </div>
+
+    <p id="message"></p>
+</section>
+
+<section>
+    <h2>История операций</h2>
+
+    <label>Поиск по номеру:</label>
+    <input id="search" type="number" min="1"
+           oninput="load()">
+
+    <label>Сортировка:</label>
+    <select id="sort" onchange="load()">
+        <option value="desc">Сначала новые</option>
+        <option value="asc">Сначала старые</option>
+    </select>
+
+    <table>
+        <thead>
+            <tr>
+                <th>№</th>
+                <th>Исходная матрица</th>
+                <th>Результат</th>
+                <th>Дата создания</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody id="history"></tbody>
+    </table>
+</section>
+
+<p><a href="/docs">Документация REST API</a></p>
+
+<script>
+    let editingId = null;
+
+    const matrix = document.getElementById("matrix");
+    const message = document.getElementById("message");
+    const search = document.getElementById("search");
+    const sort = document.getElementById("sort");
+
+    sort.value = localStorage.getItem("sort") || "desc";
+    search.value = localStorage.getItem("search") || "";
+
+    function formatMatrix(data) {
+        return data.map(row => row.join("  ")).join("\n");
+    }
+
+    async function load() {
+        localStorage.setItem("sort", sort.value);
+        localStorage.setItem("search", search.value);
+
+        try {
+            const response = await fetch("/operations");
+
+            if (!response.ok) {
+                throw new Error();
+            }
+
+            let data = await response.json();
+
+            if (search.value) {
+                data = data.filter(
+                    op => op.id === Number(search.value)
+                );
+            }
+
+            data.sort((a, b) =>
+                sort.value === "asc"
+                    ? a.id - b.id
+                    : b.id - a.id
+            );
+
+            document.getElementById("history").innerHTML =
+                data.map(op => `
+                    <tr>
+                        <td>${op.id}</td>
+                        <td><pre>${formatMatrix(op.source)}</pre></td>
+                        <td><pre>${formatMatrix(op.result)}</pre></td>
+                        <td>${new Date(op.created_at + "Z")
+                            .toLocaleString("ru-RU")}</td>
+                        <td>
+                            <button onclick="edit(${op.id})">
+                                Изменить
+                            </button>
+                            <button onclick="remove(${op.id})">
+                                Удалить
+                            </button>
+                        </td>
+                    </tr>
+                `).join("");
+
+        } catch {
+            message.textContent = "Ошибка загрузки данных.";
+        }
+    }
+
+    async function save() {
+        const data = matrix.value.trim().split("\n")
+            .map(row => row.trim().split(/\s+/).map(Number));
+
+        if (!matrix.value.trim() ||
+            data.some(row =>
+                row.length !== data[0].length ||
+                row.some(x => !Number.isSafeInteger(x))
+            )) {
+            message.textContent = "Проверьте ввод матрицы.";
+            return;
+        }
+
+        const url = editingId === null
+            ? "/operations"
+            : "/operations/" + editingId;
+
+        try {
+            const response = await fetch(url, {
+                method: editingId === null ? "POST" : "PUT",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({matrix: data})
+            });
+
+            if (!response.ok) {
+                throw new Error();
+            }
+
+            editingId = null;
+            message.textContent = "Операция успешно сохранена.";
+            await load();
+
+        } catch {
+            message.textContent = "Ошибка сохранения.";
+        }
+    }
+
+    async function edit(id) {
+        try {
+            const response = await fetch("/operations/" + id);
+
+            if (!response.ok) {
+                throw new Error();
+            }
+
+            const data = await response.json();
+
+            editingId = id;
+            matrix.value = formatMatrix(data.source);
+            message.textContent = "Редактирование операции №" + id;
+            window.scrollTo(0, 0);
+
+        } catch {
+            message.textContent = "Ошибка чтения операции.";
+        }
+    }
+
+    async function remove(id) {
+        if (!confirm("Удалить операцию?")) return;
+
+        try {
+            const response = await fetch("/operations/" + id, {
+                method: "DELETE"
+            });
+
+            if (!response.ok) {
+                throw new Error();
+            }
+
+            if (editingId === id) cancelEdit();
+
+            message.textContent = "Операция удалена.";
+            await load();
+
+        } catch {
+            message.textContent = "Ошибка удаления.";
+        }
+    }
+
+    function cancelEdit() {
+        editingId = null;
+        matrix.value = "";
+        message.textContent = "";
+    }
+
+    load();
+</script>
+
+</body>
+</html>
