@@ -1,0 +1,56 @@
+[
+    {
+        "id": 1,
+        "condition": "empty_matrix",
+        "recommendation": "Обработка невозможна",
+        "explanation": "Матрица не содержит элементов"
+    },
+    {
+        "id": 2,
+        "condition": "invalid_shape",
+        "recommendation": "Некорректная матрица",
+        "explanation": "Строки имеют разную длину или пусты"
+    },
+    {
+        "id": 3,
+        "condition": "invalid_values",
+        "recommendation": "Обработка невозможна",
+        "explanation": "Матрица содержит недопустимые значения"
+    },
+    {
+        "id": 4,
+        "condition": "single_row",
+        "recommendation": "Перестановка не требуется",
+        "explanation": "Матрица содержит только одну строку"
+    },
+    {
+        "id": 5,
+        "condition": "equal_elements",
+        "recommendation": "Перестановка не требуется",
+        "explanation": "Все элементы матрицы равны"
+    },
+    {
+        "id": 6,
+        "condition": "same_row",
+        "recommendation": "Перестановка не требуется",
+        "explanation": "Минимум и максимум найдены в одной строке"
+    },
+    {
+        "id": 7,
+        "condition": "different_rows",
+        "recommendation": "Необходимо переставить строки",
+        "explanation": "Минимум и максимум найдены в разных строках"
+    },
+    {
+        "id": 8,
+        "condition": "repeated_extremes",
+        "recommendation": "Использовать первые найденные элементы",
+        "explanation": "Минимум или максимум встречается несколько раз"
+    },
+    {
+        "id": 9,
+        "condition": "different_rows",
+        "recommendation": "Выполнить обмен строк с экстремальными элементами",
+        "explanation": "Индексы строк минимального и максимального элементов различаются"
+    }
+]
